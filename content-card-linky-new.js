@@ -28,7 +28,7 @@
  * L'ancien type custom:content-card-linky-v2 reste reconnu (tableaux de bord existants).
  */
 
-const CARD_VERSION = "0.12.0";
+const CARD_VERSION = "0.13.0-beta.1";
 
 /* ---------------------------------------------------------------- données */
 
@@ -593,13 +593,13 @@ class ContentCardLinkyNew extends HTMLElement {
       const len = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
       if (done >= 3) proj = (cm / done) * len;
     }
-    const cmEvo = proj !== null && cmLy ? ((proj - cmLy) / cmLy) * 100 : null;
+    const cmEvo = cm !== null && cmLy ? ((cm - cmLy) / cmLy) * 100 : null;
     const cmNote = [
       proj !== null ? `Projection : ${fmt(proj, 0)} kWh` : "",
-      cmLy !== null ? `${cap(month(0, -1))} : ${fmt(cmLy, 0)} kWh` : "",
+      cmLy !== null ? `${cap(month(0, -1))} (même période) : ${fmt(cmLy, 0)} kWh` : "",
     ].filter(Boolean).join("<br>");
     const week = this._config.show_week ? this._weekTiles(a, all) : "";
-    const curMonth = this._tile(`${month(0)} en cours`, fmt(cm, 0), "kWh", cmEvo, cmNote, cmEvo !== null ? " sur projection" : "");
+    const curMonth = this._tile(`${month(0)} en cours`, fmt(cm, 0), "kWh", cmEvo, cmNote, cmEvo !== null ? " sur la même période" : "");
     const lastMonth = this._tile(month(-1), fmt(lm, 0), "kWh", a.monthly_evolution, lmLy !== null ? `${cap(month(-1, -1))} : ${fmt(lmLy, 0)} kWh` : "");
     const year = this._tile(`Année ${now.getFullYear()}`, fmt(cy, 0), "kWh", a.yearly_evolution, cyLy !== null ? `À date en ${now.getFullYear() - 1} : ${fmt(cyLy, 0)} kWh` : "");
     const share = this._base ? this._baseAvgTile(all) : this._tile("Part heures pleines", fmt(hp, 1), "%", null, "de la consommation");
