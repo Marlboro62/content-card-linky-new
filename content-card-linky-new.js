@@ -28,7 +28,7 @@
  * L'ancien type custom:content-card-linky-v2 reste reconnu (tableaux de bord existants).
  */
 
-const CARD_VERSION = "0.13.0-beta.1";
+const CARD_VERSION = "0.13.0";
 
 /* ---------------------------------------------------------------- données */
 
@@ -241,6 +241,8 @@ const ENTITY_ALIASES = {
   tempo_today: ["sensor.rte_tempo_today", "sensor.myelectricaldata_tempo_today"],
   tempo_tomorrow: ["sensor.rte_tempo_tomorrow", "sensor.myelectricaldata_tempo_tomorrow"],
   ecowatt: ["sensor.rte_ecowatt_j0", "sensor.myelectricaldata_ecowatt_j0"],
+  ecowatt_j1: ["sensor.rte_ecowatt_j1", "sensor.myelectricaldata_ecowatt_j1"],
+  ecowatt_j2: ["sensor.rte_ecowatt_j2", "sensor.myelectricaldata_ecowatt_j2"],
 };
 const PRICE_PREFIXES = ["sensor.edf_tempo_price_", "sensor.myelectricaldata_tempo_price_"];
 
@@ -251,6 +253,12 @@ const withAliases = (config, hass) => {
   const out = { ...config };
   for (const [key, ids] of Object.entries(ENTITY_ALIASES)) {
     if (key in out && !states[out[key]]) out[key] = ids.find((id) => states[id]) || out[key];
+  }
+  // EcoWatt J+1 / J+2 introuvables : même nom que le capteur du jour, _j0 remplacé par _j1 / _j2
+  for (const n of [1, 2]) {
+    const key = `ecowatt_j${n}`;
+    const guess = typeof out.ecowatt === "string" && /_j0$/.test(out.ecowatt) ? out.ecowatt.replace(/_j0$/, `_j${n}`) : null;
+    if (key in out && !states[out[key]] && guess && states[guess]) out[key] = guess;
   }
   if ("price_prefix" in out && !states[`${out.price_prefix}blue_hc`]) {
     out.price_prefix = PRICE_PREFIXES.find((p) => states[`${p}blue_hc`]) || out.price_prefix;
@@ -278,6 +286,10 @@ const DEFAULTS = {
   tempo_info: "sensor.edf_tempo_info",
   price_prefix: "sensor.edf_tempo_price_",
   ecowatt: "sensor.rte_ecowatt_j0",
+  ecowatt_j1: "sensor.rte_ecowatt_j1",
+  ecowatt_j2: "sensor.rte_ecowatt_j2",
+  show_ecowatt_days: true,
+  show_ecowatt_hours: true,
   show_cost: true,
   theme: "v2",
   show_pdl: true,
@@ -359,7 +371,7 @@ class ContentCardLinkyNew extends HTMLElement {
   /** Ne redessine que si une entité utilisée a changé. */
   _signature() {
     const c = this._config;
-    const ids = [c.entity, c.tempo_today, c.tempo_tomorrow, c.ecowatt, ...TEMPO_INFO_IDS(c.tempo_info)];
+    const ids = [c.entity, c.tempo_today, c.tempo_tomorrow, c.ecowatt, c.ecowatt_j1, c.ecowatt_j2, ...TEMPO_INFO_IDS(c.tempo_info)];
     for (const col of ["blue", "white", "red"]) for (const h of ["hc", "hp"]) ids.push(`${c.price_prefix}${col}_${h}`);
     return `${c.theme}|${this._hass?.themes?.darkMode}|` + ids.map((id) => this._state(id)?.last_updated || "-").join("|");
   }
@@ -722,19 +734,65 @@ class ContentCardLinkyNew extends HTMLElement {
 
   /* ---------------------------------------------------------- EcoWatt */
 
+  /** Signal EcoWatt de RTE : aujourd'hui, et demain / après-demain (ecowatt_j1, ecowatt_j2) s'ils existent.
+   *  Libellés et textes repris de monecowatt.fr. Une ligne par jour ; aujourd'hui est masqué sans données,
+   *  demain et après-demain affichent « Prévisions à venir » comme le site tant que RTE n'a pas publié.
+   *  Frise des 24 heures d'après hourly_values ou forecast (0 : heure décarbonée, 1 vert, 2 orange, 3 rouge). */
   _ecowatt() {
-    if (this._config.show_ecowatt === false) return "";
-    const st = this._state(this._config.ecowatt);
-    if (!st || ["unknown", "unavailable", ""].includes(String(st.state))) return "";
+    const c = this._config;
+    if (c.show_ecowatt === false) return "";
     const LEVELS = {
       1: { cls: "e-ok", label: "Pas d'alerte" },
-      2: { cls: "e-warn", label: "Système électrique tendu" },
-      3: { cls: "e-alert", label: "Système très tendu, coupures possibles" },
+      2: { cls: "e-warn", label: "Système électrique tendu", note: "Les éco-gestes sont les bienvenus." },
+      3: { cls: "e-alert", label: "Système électrique très tendu", note: "Des coupures sont inévitables si nous ne baissons pas notre consommation." },
     };
-    const lvl = LEVELS[Math.round(Number(st.state))];
-    const msg = st.attributes?.message || (lvl ? lvl.label : st.state);
-    return `<section class="eco ${lvl ? lvl.cls : ""}" title="${esc(this._config.ecowatt)} : ${esc(st.state)}">
-      <span class="eco-l">EcoWatt</span><span class="dot"></span><span>${esc(msg)}</span></section>`;
+    const NAMES = ["Aujourd'hui", "Demain", "Après-demain"];
+    const ids = [c.ecowatt, ...(c.show_ecowatt_days !== false ? [c.ecowatt_j1, c.ecowatt_j2] : [])];
+    const now = new Date();
+    const rows = [];
+    ids.forEach((id, n) => {
+      const st = this._state(id);
+      if (!st) return;
+      const level = Math.round(Number(st.state));
+      const lvl = ["unknown", "unavailable", "", "none"].includes(String(st.state).toLowerCase()) ? null : LEVELS[level];
+      if (!lvl && n === 0) return; // aujourd'hui sans données : rien, comme avant
+      const a = st.attributes || {};
+      // jour : libellé du capteur s'il en a un, sinon Aujourd'hui / Demain / Après-demain, avec la date
+      const d = MED.date(a.date);
+      const date = d ? d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }).replace(".", "") : "";
+      const name = a.day_label ? String(a.day_label) : NAMES[n];
+      const hours = lvl && c.show_ecowatt_hours !== false ? this._ecoHours(a, n === 0 && (!d || d.toDateString() === now.toDateString()) ? now.getHours() : -1) : "";
+      rows.push(`<div class="eco-row ${lvl ? lvl.cls : "e-none"}" title="${esc(id)} : ${esc(st.state)}${a.message ? ` · ${esc(a.message)}` : ""}">
+        <span class="eco-d">${esc(name)}${date ? ` <small>${esc(date)}</small>` : ""}</span>
+        <span class="eco-v"><span class="dot"></span>${lvl ? esc(lvl.label) : "Prévisions à venir"}</span>
+        ${lvl && lvl.note ? `<span class="eco-n">${esc(lvl.note)}</span>` : ""}
+        ${hours}
+      </div>`);
+    });
+    if (!rows.length) return "";
+    const green = rows.some((r) => /class="eco-h z[ "]/.test(r));
+    return `<section class="eco"><div class="eco-t"><span class="eco-l">EcoWatt</span>${
+      green ? '<span class="eco-k"><i class="z"></i>heures décarbonées</span>' : ""}</div>${rows.join("")}</section>`;
+  }
+
+  /** Frise des 24 heures d'un jour EcoWatt (hourly_values, ou forecast {"00 h": 1, …}). Rien si les heures manquent. */
+  _ecoHours(a, current) {
+    let vals = Array.isArray(a.hourly_values) ? a.hourly_values.map(Number) : null;
+    if ((!vals || vals.length < 24) && a.forecast && typeof a.forecast === "object") {
+      vals = Array.from({ length: 24 }, (_, h) => {
+        const v = a.forecast[`${String(h).padStart(2, "0")} h`] ?? a.forecast[`${h} h`] ?? a.forecast[`${String(h).padStart(2, "0")}h`];
+        return v === undefined ? NaN : Number(v);
+      });
+    }
+    if (!vals || vals.length < 24 || vals.slice(0, 24).every((v) => !Number.isFinite(v))) return "";
+    const CLS = { 0: "z", 1: "g", 2: "o", 3: "r" };
+    const TXT = { 0: "production décarbonée", 1: "pas d'alerte", 2: "système tendu", 3: "système très tendu" };
+    const cells = vals.slice(0, 24).map((v, h) => {
+      const k = CLS[v] || "u";
+      return `<i class="eco-h ${k}${h === current ? " now" : ""}" title="${h} h - ${h + 1} h : ${TXT[v] || "inconnu"}"></i>`;
+    }).join("");
+    return `<span class="eco-hours" aria-label="Signal EcoWatt heure par heure">${cells}</span>
+      <span class="eco-hl"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></span>`;
   }
 
   /* ----------------------------------------------------------- pied */
@@ -1886,11 +1944,27 @@ ${TEMPO_CSS}
 .is-over .gauge i { background: var(--t-red); }
 .power-n { font-size: .75rem; color: var(--med-muted); }
 
-.eco { margin: 10px 12px 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--med-line); font-size: .82rem; display: flex; align-items: center; gap: 8px; }
-.eco.e-ok .dot { background: var(--med-down); }
-.eco.e-warn { border-color: #f0a33a; } .eco.e-warn .dot { background: #f0a33a; }
-.eco.e-alert { border-color: var(--t-red); } .eco.e-alert .dot { background: var(--t-red); }
+.eco { margin: 10px 12px 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--med-line); font-size: .82rem; display: grid; gap: 8px; }
+.eco-t { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .eco-l { color: var(--med-muted); }
+.eco-k { display: inline-flex; align-items: center; gap: 5px; font-size: .7rem; color: var(--med-muted); }
+.eco-k i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.eco-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--med-line); }
+.eco-d { color: var(--med-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eco-d small { font-size: .72rem; opacity: .8; }
+.eco-v { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; text-align: right; }
+.eco-n, .eco-hours, .eco-hl { grid-column: 1 / -1; }
+.eco-n { font-size: .74rem; color: var(--med-muted); }
+.eco-row.e-ok .dot { background: var(--med-down); }
+.eco-row.e-warn { border-color: #f0a33a; } .eco-row.e-warn .dot { background: #f0a33a; }
+.eco-row.e-alert { border-color: var(--t-red); } .eco-row.e-alert .dot { background: var(--t-red); }
+.eco-row.e-none .eco-v { color: var(--med-muted); font-weight: 400; }
+.eco-hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; margin-top: 2px; }
+.eco-h { height: 8px; border-radius: 2px; background: var(--med-line); }
+.eco-h.g { background: var(--med-down); } .eco-h.z, .eco-k i.z { background: #0f9d58; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.eco-h.o { background: #f0a33a; } .eco-h.r { background: var(--t-red); }
+.eco-h.now { outline: 2px solid var(--med-text); outline-offset: 1px; }
+.eco-hl { display: flex; justify-content: space-between; font-size: .62rem; color: var(--med-muted); }
 footer { padding: 10px 18px 14px; font-size: .7rem; color: var(--med-muted); }
 .empty { padding: 18px; display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
 .empty span { color: var(--med-muted); }
@@ -1978,6 +2052,10 @@ const SCHEMA = [
   { name: "tempo_tomorrow", selector: { entity: { domain: "sensor" } } },
   { name: "tempo_info", selector: { entity: { domain: "sensor" } } },
   { name: "ecowatt", selector: { entity: { domain: "sensor" } } },
+  { name: "show_ecowatt_days", selector: { boolean: {} } },
+  { name: "ecowatt_j1", selector: { entity: { domain: "sensor" } } },
+  { name: "ecowatt_j2", selector: { entity: { domain: "sensor" } } },
+  { name: "show_ecowatt_hours", selector: { boolean: {} } },
   { name: "price_prefix", selector: { text: {} } },
 ];
 
@@ -1999,7 +2077,11 @@ const LABELS = {
   tempo_today: "Tempo aujourd'hui",
   tempo_tomorrow: "Tempo demain",
   tempo_info: "Tempo, jours restants",
-  ecowatt: "EcoWatt (masqué si indisponible)",
+  ecowatt: "EcoWatt aujourd'hui (masqué si indisponible)",
+  show_ecowatt_days: "Afficher aussi EcoWatt demain et après-demain",
+  ecowatt_j1: "EcoWatt demain (J+1)",
+  ecowatt_j2: "EcoWatt après-demain (J+2)",
+  show_ecowatt_hours: "Afficher la frise EcoWatt heure par heure",
   price_prefix: "Préfixe des capteurs de prix Tempo",
   hc_price: "Prix du kWh en heures creuses, TTC (facultatif : remplace celui de l'offre)",
   hp_price: "Prix du kWh en heures pleines, TTC (facultatif : remplace celui de l'offre)",

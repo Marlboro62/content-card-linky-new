@@ -136,6 +136,8 @@
         <button data-v="no">Non</button><button data-v="yes">Oui</button></div></div>
       <div class="ctl" data-for="conso"><div class="ctl-l">EcoWatt</div><div class="seg" data-key="eco">
         <button data-v="1"><i class="sw green"></i>Normal</button><button data-v="2"><i class="sw orange"></i>Tendu</button><button data-v="3"><i class="sw red"></i>Très tendu</button><button data-v="off"><i class="sw none"></i>Indisponible</button></div></div>
+      <div class="ctl" data-for="conso"><div class="ctl-l">EcoWatt après-demain</div><div class="seg" data-key="eco2">
+        <button data-v="yes">Publié</button><button data-v="no">Prévisions à venir</button></div></div>
     </aside>
 
     <main class="stage">
@@ -218,7 +220,7 @@
   const state = {
     card: "conso", price: "none", sky: "mixed", gprice: "0.105",
     page: "dark", theme: "v2", width: "mobile", days: "14", cost: "on", tempo: "on", week: "on", colors: "default", colorset: JSON.stringify({ hc_color: "#00bfa5", hp_color: "#ab47bc" }),
-    today: "blue", tomorrow: "white", split: "yes", power: "9", over: "no", eco: "1",
+    today: "blue", tomorrow: "white", split: "yes", power: "9", over: "no", eco: "1", eco2: "no",
   };
   try {
     const saved = JSON.parse(localStorage.getItem("linky-demo") || "{}");
@@ -360,10 +362,19 @@
       const id = `sensor.edf_tempo_price_${c}_${h}`;
       out[id] = s(id, PRICES[c][h], { unit_of_measurement: "€/kWh" });
     }
-    if (state.eco !== "off") {
-      const msg = { 1: "Pas d'alerte", 2: "Système électrique tendu", 3: "Système électrique très tendu, coupures possibles" }[state.eco];
-      out["sensor.rte_ecowatt_j0"] = s("sensor.rte_ecowatt_j0", state.eco, { message: msg });
-    }
+    // EcoWatt (format MyElectricalData) : signal du jour, heures (0 : décarbonée, 1 vert, 2 orange, 3 rouge)
+    const ecoDay = (offset, level) => {
+      const d = new Date(); d.setDate(d.getDate() + offset);
+      const hourly = Array.from({ length: 24 }, (_, h) => (h >= 2 && h < 6 ? 0 : level > 1 && ((h >= 8 && h < 11) || (h >= 18 && h < 20)) ? level : 1));
+      const msg = { 1: "Pas d’alerte.", 2: "Système électrique tendu.", 3: "Système électrique très tendu." }[level];
+      return { message: msg, date: d.toISOString().slice(0, 10), hourly_values: hourly,
+        forecast: Object.fromEntries(hourly.map((v, h) => [`${String(h).padStart(2, "0")} h`, v])) };
+    };
+    if (state.eco !== "off") out["sensor.rte_ecowatt_j0"] = s("sensor.rte_ecowatt_j0", state.eco, ecoDay(0, Number(state.eco)));
+    out["sensor.rte_ecowatt_j1"] = s("sensor.rte_ecowatt_j1", "1", ecoDay(1, 1));
+    out["sensor.rte_ecowatt_j2"] = state.eco2 === "yes"
+      ? s("sensor.rte_ecowatt_j2", "2", ecoDay(2, 2))
+      : s("sensor.rte_ecowatt_j2", "unknown", { message: "Données non disponibles" });
     GAS_ATTRS = GAS_ATTRS || gazpar();
     out[GAS_ENTITY] = s(GAS_ENTITY, GAS_ATTRS.yearly[GAS_ATTRS.yearly.length - 1].energy_kwh, GAS_ATTRS);
     const prodAll = production(state.sky);
