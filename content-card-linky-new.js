@@ -28,7 +28,7 @@
  * L'ancien type custom:content-card-linky-v2 reste reconnu (tableaux de bord existants).
  */
 
-const CARD_VERSION = "0.13.0";
+const CARD_VERSION = "0.13.1";
 
 /* ---------------------------------------------------------------- données */
 
@@ -286,8 +286,10 @@ const DEFAULTS = {
   tempo_info: "sensor.edf_tempo_info",
   price_prefix: "sensor.edf_tempo_price_",
   ecowatt: "sensor.rte_ecowatt_j0",
-  ecowatt_j1: "sensor.rte_ecowatt_j1",
-  ecowatt_j2: "sensor.rte_ecowatt_j2",
+  // vides par défaut : la carte trouve le capteur toute seule (withAliases), l'éditeur n'affiche pas
+  // d'« entité inconnue » et la croix du champ le vide vraiment
+  ecowatt_j1: "",
+  ecowatt_j2: "",
   show_ecowatt_days: true,
   show_ecowatt_hours: true,
   show_cost: true,
@@ -2079,8 +2081,8 @@ const LABELS = {
   tempo_info: "Tempo, jours restants",
   ecowatt: "EcoWatt aujourd'hui (masqué si indisponible)",
   show_ecowatt_days: "Afficher aussi EcoWatt demain et après-demain",
-  ecowatt_j1: "EcoWatt demain (J+1)",
-  ecowatt_j2: "EcoWatt après-demain (J+2)",
+  ecowatt_j1: "EcoWatt demain (J+1) : vide, trouvé automatiquement",
+  ecowatt_j2: "EcoWatt après-demain (J+2) : vide, trouvé automatiquement",
   show_ecowatt_hours: "Afficher la frise EcoWatt heure par heure",
   price_prefix: "Préfixe des capteurs de prix Tempo",
   hc_price: "Prix du kWh en heures creuses, TTC (facultatif : remplace celui de l'offre)",

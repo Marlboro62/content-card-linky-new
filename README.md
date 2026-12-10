@@ -50,6 +50,12 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.13.1
+
+**Correction**
+
+- Éditeur visuel : les champs EcoWatt demain et après-demain sont vides par défaut (capteur trouvé automatiquement). Ils n'affichent plus « Entité inconnue sélectionnée » avec les capteurs `sensor.myelectricaldata_ecowatt_*`, et la croix les vide vraiment.
+
 ## Nouveautés de la 0.13.0
 
 **EcoWatt sur trois jours** (demande de Sansverg0gne, issue #32)
@@ -174,7 +180,7 @@ theme: v2
 | `tempo_tomorrow` | `sensor.rte_tempo_tomorrow` | Couleur Tempo du lendemain |
 | `tempo_info` | `sensor.edf_tempo_info` | Jours Tempo restants. Selon l'installation, l'entité peut s'appeler `sensor.edf_tempo_tempo_info` : la carte essaie les deux noms si celui-ci n'existe pas |
 | `ecowatt` | `sensor.rte_ecowatt_j0` | Signal EcoWatt du jour (ligne masquée si indisponible) |
-| `ecowatt_j1`, `ecowatt_j2` | `sensor.rte_ecowatt_j1`, `sensor.rte_ecowatt_j2` | Signal EcoWatt de demain et d'après-demain (« Prévisions à venir » tant que RTE n'a pas publié). `sensor.myelectricaldata_ecowatt_j1`… et le nom du capteur du jour en `_j1` / `_j2` sont essayés automatiquement |
+| `ecowatt_j1`, `ecowatt_j2` | vide (automatique) | Signal EcoWatt de demain et d'après-demain (« Prévisions à venir » tant que RTE n'a pas publié). Vides, la carte essaie `sensor.rte_ecowatt_j1`, `sensor.myelectricaldata_ecowatt_j1`… puis le nom du capteur du jour en `_j1` / `_j2` |
 | `show_ecowatt_days` | `true` | Afficher aussi demain et après-demain. `false` : seulement aujourd'hui, comme avant la 0.13.0 |
 | `show_ecowatt_hours` | `true` | Frise EcoWatt heure par heure (heures décarbonées en vert foncé, heure en cours encadrée) |
 | `price_prefix` | `sensor.edf_tempo_price_` | Préfixe des capteurs de prix Tempo (`sensor.myelectricaldata_tempo_price_` essayé automatiquement si les premiers n'existent pas) |
