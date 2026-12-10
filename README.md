@@ -50,6 +50,19 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.13.0
+
+**EcoWatt sur trois jours** (demande de Sansverg0gne, issue #32)
+
+- Le bloc EcoWatt affiche **aujourd'hui, demain et après-demain** (`ecowatt_j1`, `ecowatt_j2`), avec les libellés officiels de [monecowatt.fr](https://www.monecowatt.fr/) : « Pas d'alerte », « Système électrique tendu » (« Les éco-gestes sont les bienvenus. »), « Système électrique très tendu » (« Des coupures sont inévitables si nous ne baissons pas notre consommation. »).
+- Tant que RTE n'a pas publié demain ou après-demain, la ligne indique « Prévisions à venir », comme le site ; aujourd'hui reste masqué sans données.
+- **Frise heure par heure** de chaque jour (attributs `hourly_values` ou `forecast` des capteurs), avec les **heures décarbonées** en vert foncé et l'heure en cours encadrée (`show_ecowatt_hours`).
+- Les capteurs J+1 et J+2 sont trouvés tout seuls (`sensor.rte_ecowatt_j1`, `sensor.myelectricaldata_ecowatt_j1`…, ou le nom du capteur du jour avec `_j1` / `_j2`).
+
+**Correction**
+
+- Mois en cours : l'écart compare désormais la même période de l'an dernier (au lieu d'un « +612 % » trompeur en début de mois).
+
 ## Nouveautés de la 0.10.0
 
 **Nouvelle carte**
@@ -96,7 +109,7 @@ Ces projets sont **non officiels**, maintenus par Marlboro62, sans lien avec l'�
 - le mois en cours, le mois dernier, l'année en cours et la part d'heures pleines, avec la comparaison à l'année précédente ; en option (`show_week`), la semaine en cours et la semaine dernière ;
 - un graphique des 7, 14 ou 31 derniers jours (HC et HP empilés, jours colorés selon Tempo) ; un clic sur un jour affiche son détail ;
 - la puissance maximale de la période, comparée à la puissance souscrite ;
-- EcoWatt, uniquement quand des données sont disponibles.
+- EcoWatt d'aujourd'hui, de demain et d'après-demain, avec la frise heure par heure (aujourd'hui seulement quand des données sont disponibles).
 
 Les données pas encore publiées par Enedis sont signalées comme telles, au lieu d'afficher `-1`.
 
@@ -160,7 +173,10 @@ theme: v2
 | `tempo_today` | `sensor.rte_tempo_today` | Couleur Tempo du jour |
 | `tempo_tomorrow` | `sensor.rte_tempo_tomorrow` | Couleur Tempo du lendemain |
 | `tempo_info` | `sensor.edf_tempo_info` | Jours Tempo restants. Selon l'installation, l'entité peut s'appeler `sensor.edf_tempo_tempo_info` : la carte essaie les deux noms si celui-ci n'existe pas |
-| `ecowatt` | `sensor.rte_ecowatt_j0` | Signal EcoWatt (bloc masqué si indisponible) |
+| `ecowatt` | `sensor.rte_ecowatt_j0` | Signal EcoWatt du jour (ligne masquée si indisponible) |
+| `ecowatt_j1`, `ecowatt_j2` | `sensor.rte_ecowatt_j1`, `sensor.rte_ecowatt_j2` | Signal EcoWatt de demain et d'après-demain (« Prévisions à venir » tant que RTE n'a pas publié). `sensor.myelectricaldata_ecowatt_j1`… et le nom du capteur du jour en `_j1` / `_j2` sont essayés automatiquement |
+| `show_ecowatt_days` | `true` | Afficher aussi demain et après-demain. `false` : seulement aujourd'hui, comme avant la 0.13.0 |
+| `show_ecowatt_hours` | `true` | Frise EcoWatt heure par heure (heures décarbonées en vert foncé, heure en cours encadrée) |
 | `price_prefix` | `sensor.edf_tempo_price_` | Préfixe des capteurs de prix Tempo (`sensor.myelectricaldata_tempo_price_` essayé automatiquement si les premiers n'existent pas) |
 | `hc_color` | `#4a7bd8` (bleu) | Couleur des heures creuses : graphique, barre HC/HP, légende et détail du jour. Code `"#1e88e5"` (entre guillemets en YAML), `[r, g, b]`, `rgb(...)` ou nom de couleur CSS |
 | `hp_color` | `#d27333` (orange) | Couleur des heures pleines, mêmes formats que `hc_color` |
