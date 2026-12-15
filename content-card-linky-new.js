@@ -28,7 +28,7 @@
  * L'ancien type custom:content-card-linky-v2 reste reconnu (tableaux de bord existants).
  */
 
-const CARD_VERSION = "0.13.1";
+const CARD_VERSION = "0.14.0";
 
 /* ---------------------------------------------------------------- données */
 
@@ -76,6 +76,9 @@ const MED = {
     const tempo = MED.list(attr.dailyweek_Tempo, "str");
     // Coût du jour calculé par MyElectricalData avec l'offre choisie sur le PDL (-1 : pas de prix HC/HP, ex. Tempo)
     const cost = MED.list(attr.dailyweek_cost);
+    // et sa part heures creuses / heures pleines (-1 : prix inconnu)
+    const costHc = MED.list(attr.dailyweek_costHC);
+    const costHp = MED.list(attr.dailyweek_costHP);
     return dates.map((d, i) => {
       const h = hc[i] ?? null;
       const p = hp[i] ?? null;
@@ -91,6 +94,8 @@ const MED = {
         mpOver: mpOver[i] === true,
         tempo: tempo[i] ? tempo[i].toLowerCase() : null,
         offerCost: cost[i] ?? null,
+        offerCostHc: costHc[i] ?? null,
+        offerCostHp: costHp[i] ?? null,
       };
     });
   },
@@ -293,6 +298,7 @@ const DEFAULTS = {
   show_ecowatt_days: true,
   show_ecowatt_hours: true,
   show_cost: true,
+  show_hc_hp_cost: true,
   theme: "v2",
   show_pdl: true,
   show_tempo: true,
@@ -427,13 +433,27 @@ class ContentCardLinkyNew extends HTMLElement {
     this._base = base;
     all.forEach((d) => {
       d.est = !base && (d.hc === null || d.hp === null) ? MED.estimate(d, hpPct) : null;
+      // coût des heures creuses et des heures pleines (seulement avec le détail HC/HP publié, pas estimé)
+      d.costHc = null;
+      d.costHp = null;
+      const split = d.hc !== null && d.hp !== null;
       if (manual) {
         d.cost = manualCost(d, manual);
         d.costEst = d.cost === null && d.est ? manualCost({ ...d, ...d.est }, manual) : null;
+        if (split && manual.hc !== null) { d.costHc = d.hc * manual.hc; d.costHp = d.hp * manual.hp; }
         return;
       }
       d.cost = offerPriced ? d.offerCost : MED.cost(d, prices);
       d.costEst = !offerPriced && d.cost === null && d.est ? MED.cost({ ...d, ...d.est }, prices) : null;
+      if (split && offerPriced) {
+        d.costHc = d.offerCostHc;
+        d.costHp = d.offerCostHp;
+      } else if (split && !offerPriced && d.cost !== null && prices?.[d.tempo]) {
+        d.costHc = d.hc * prices[d.tempo].hc;
+        d.costHp = d.hp * prices[d.tempo].hp;
+      }
+      // les deux parts ou aucune : une seule donnerait un détail trompeur
+      if (d.costHc === null || d.costHp === null) { d.costHc = null; d.costHp = null; }
     });
     this._offerPriced = offerPriced;
     this._manualPriced = !!manual;
@@ -538,7 +558,7 @@ class ContentCardLinkyNew extends HTMLElement {
       ${
         split
           ? `<div class="split${TEMPO[day.tempo] ? ` tb-${day.tempo}` : ""}"><div class="bar"><i class="hc" style="width:${hcPct}%"></i><i class="hp" style="width:${100 - hcPct}%"></i></div>
-             <div class="split-l"><span class="k-hc">Heures creuses ${fmt(day.hc, 2)} kWh</span><span class="k-hp">Heures pleines ${fmt(day.hp, 2)} kWh</span></div></div>`
+             <div class="split-l"><span class="k-hc">Heures creuses ${fmt(day.hc, 2)} kWh${this._hcHpCost(day, "hc")}</span><span class="k-hp">Heures pleines ${fmt(day.hp, 2)} kWh${this._hcHpCost(day, "hp")}</span></div></div>`
           : this._base ? "" : `<div class="split wait">Détail heures creuses / heures pleines pas encore publié par Enedis</div>`
       }
     </section>`;
@@ -694,12 +714,19 @@ class ContentCardLinkyNew extends HTMLElement {
     </section>`;
   }
 
+  /** « · 0,87 € » après les kWh d'heures creuses ou pleines, si le coût est affiché et connu (issue #36). */
+  _hcHpCost(d, k) {
+    const c = this._config;
+    const v = k === "hc" ? d.costHc : d.costHp;
+    return c.show_cost && c.show_hc_hp_cost !== false && v !== null && v !== undefined ? ` · ${euro(v)}` : "";
+  }
+
   _detail(d) {
     if (!d || !d.date) return "";
     const when = d.date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
     const t = this._config.show_tempo !== false ? TEMPO[d.tempo] : null;
     const parts = [`<b>${fmt(d.total, 2)} kWh</b>`];
-    if (d.hc !== null && d.hp !== null) parts.push(`HC ${fmt(d.hc, 2)}`, `HP ${fmt(d.hp, 2)}`);
+    if (d.hc !== null && d.hp !== null) parts.push(`HC ${fmt(d.hc, 2)}${this._hcHpCost(d, "hc")}`, `HP ${fmt(d.hp, 2)}${this._hcHpCost(d, "hp")}`);
     else if (!this._base) parts.push("détail HC/HP en attente");
     if (d.cost !== null) parts.push(euro(d.cost));
     else if (d.costEst !== null) parts.push(`≈ ${euro(d.costEst)}`);
@@ -1892,7 +1919,8 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .split.wait { font-size: .8rem; color: var(--med-muted); border-top: 1px dashed var(--med-line); padding-top: 8px; }
 .bar { display: flex; height: 8px; border-radius: 6px; overflow: hidden; background: var(--med-line); }
 .bar i { display: block; } .bar .hc { background: var(--med-hc); } .bar .hp { background: var(--med-hp); }
-.split-l { display: flex; justify-content: space-between; font-size: .78rem; margin-top: 6px; }
+.split-l { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; font-size: .78rem; margin-top: 6px; }
+.split-l > span:last-child { margin-left: auto; text-align: right; }
 .k-hc { color: var(--med-hc-text, #8fb0f0); } .k-hp { color: var(--med-hp-text, #eaa070); }
 
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 12px 0; }
@@ -2043,6 +2071,7 @@ const SCHEMA = [
     },
   },
   { name: "show_cost", selector: { boolean: {} } },
+  { name: "show_hc_hp_cost", selector: { boolean: {} } },
   { name: "show_pdl", selector: { boolean: {} } },
   { name: "show_tempo", selector: { boolean: {} } },
   { name: "show_ecowatt", selector: { boolean: {} } },
@@ -2069,6 +2098,7 @@ const LABELS = {
   subscription_price: "Abonnement mensuel TTC (facultatif : ajouté au coût, au prorata des jours)",
   theme: "Couleurs de la carte",
   show_cost: "Afficher les coûts estimés",
+  show_hc_hp_cost: "Afficher le coût des heures creuses et des heures pleines (avec le détail HC/HP)",
   show_pdl: "Afficher le numéro de PDL",
   show_tempo: "Afficher Tempo (couleurs d'aujourd'hui et de demain, jours restants, pastilles du graphique, coût aux prix Tempo) : à couper sans contrat Tempo",
   show_ecowatt: "Afficher EcoWatt",
