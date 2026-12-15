@@ -117,7 +117,6 @@ Ces projets sont **non officiels**, maintenus par Marlboro62, sans lien avec l'�
 
 | Projet | Rôle |
 | --- | --- |
-| [Script Proxmox (LXC)](https://github.com/Marlboro62/myelectricaldata-proxmox) | Déploie le mode client dans un conteneur LXC Proxmox, sans Docker |
 | **Cartes Lovelace (ce dépôt)** | Affichent conso, Tempo, coût, puissance max, production et bilan dans un tableau de bord Home Assistant |
 | [Carte Linky Appareils](https://github.com/Marlboro62/linky-appareils-card) | Coûts par circuit et par appareil (jour, mois, cycle), au tarif en cours |
 | [Carte Linky Solaire](https://github.com/Marlboro62/linky-solaire-card) | Produit, importé et exporté jour par jour, autoconsommation |
@@ -136,7 +135,7 @@ Les données pas encore publiées par Enedis sont signalées comme telles, au li
 
 ## Prérequis
 
-- MyElectricalData new en mode client (Docker ou [script Proxmox](https://github.com/Marlboro62/myelectricaldata-proxmox)) ;
+- MyElectricalData new en mode client (Docker) ;
 - l'export **Home Assistant** activé dans l'interface MyElectricalData (page Home Assistant : URL de Home Assistant et jeton d'accès longue durée) ;
 - une **offre** sélectionnée sur la carte de votre PDL dans l'interface MyElectricalData, pour que les prix soient publiés.
 
