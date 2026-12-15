@@ -50,6 +50,12 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.16.0
+
+**Compatible avec l'app Linky TIC**
+
+- Couleurs Tempo en français (`BLANC`), jours restants, prix `sensor.linky_tic_prix_*` et EcoWatt en texte, avec demain, après-demain et la frise heure par heure. Voir [Avec l'app Linky TIC](#avec-lapp-linky-tic).
+
 ## Nouveautés de la 0.15.0
 
 **Carte Bouteille de gaz : mode manuel** (demande de Sansverg0gne, issue #35)
@@ -142,6 +148,24 @@ Les données pas encore publiées par Enedis sont signalées comme telles, au li
 L'export crée notamment `sensor.linky_<pdl>_consumption`, `sensor.rte_tempo_today`, `sensor.rte_tempo_tomorrow`, `sensor.edf_tempo_info` et les prix `sensor.edf_tempo_price_*`.
 
 Selon la version de Home Assistant, ces entités peuvent aussi s'appeler `sensor.myelectricaldata_tempo_today`, `sensor.myelectricaldata_tempo_info`, `sensor.myelectricaldata_tempo_price_*`, `sensor.myelectricaldata_ecowatt_j0`… La carte utilise automatiquement le nom qui existe chez vous, même si l'éditeur visuel a enregistré les noms par défaut dans la configuration.
+
+### Avec l'app Linky TIC
+
+La carte lit aussi les entités de l'app **Linky TIC** (relevés du ZLinky, sans passerelle MyElectricalData) :
+
+```yaml
+type: custom:content-card-linky-new
+entity: sensor.tic_linky_<pdl>_consumption
+tempo_today: sensor.linky_tic_couleur_tempo_aujourd_hui
+tempo_tomorrow: sensor.linky_tic_couleur_tempo_demain
+tempo_info: sensor.linky_tic_jours_bleus_restants
+ecowatt: sensor.linky_tic_ecowatt_aujourd_hui
+price_prefix: sensor.linky_tic_prix_
+```
+
+- Couleurs Tempo en français (`BLANC`, `BLEU`, `ROUGE`), jours restants lus dans les attributs `restants` / `utilises`, prix `sensor.linky_tic_prix_bleu_hc`…
+- EcoWatt en texte (« Pas d'alerte ») : aujourd'hui, demain et après-demain, frise heure par heure comprise, viennent de l'attribut `jours` du seul capteur `ecowatt` (`ecowatt_j1` et `ecowatt_j2` ne servent pas).
+- Sans ces lignes, la carte essaie ces noms d'elle-même, mais seulement si les entités MyElectricalData n'existent pas. Après le passage de MyElectricalData à Linky TIC, les anciennes entités MQTT peuvent rester (messages retenus par le broker) avec leurs dernières valeurs : indiquez alors les entités Linky TIC dans la configuration.
 
 ## Installation
 
