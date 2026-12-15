@@ -50,6 +50,15 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.15.0
+
+**Carte Bouteille de gaz : mode manuel** (demande de Sansverg0gne, issue #35)
+
+- `manual: true` ajoute un bouton **« Nouvelle bouteille »** dans la carte : plus besoin de tag NFC ni d'automatisation. Voir [Mode manuel](#mode-manuel).
+- Le prix de la recharge est demandé à chaque fois (vide = dernier prix connu) ; un second appui à moins d'un jour est refusé.
+- Avec un simple **calendrier**, la carte fonctionne sans aucun helper : date d'installation, durées, moyenne et prix sont lus dans les événements qu'elle y écrit.
+- Tuile Coût : coût par jour en plus du coût par mois et par an.
+
 ## Nouveautés de la 0.14.0
 
 **Coût des heures creuses et des heures pleines** (demande de WarC0zes, issue #36)
@@ -355,6 +364,32 @@ label: Butane 10 kg
 | `font_size` | `100` | Taille du texte, de 70 à 150 % |
 
 > Les estimations (gaz restant, fin, consommation, coût) apparaissent **après la première bouteille terminée** : il faut une durée complète pour connaître la consommation. Elles supposent un usage régulier.
+
+### Mode manuel
+
+Sans tag NFC ni package : activez `manual: true` et choisissez un **calendrier** où noter les changements (un calendrier local : **Paramètres › Appareils et services › Ajouter une intégration › Calendrier local**).
+
+```yaml
+type: custom:content-card-linky-new-bouteille
+manual: true
+calendar: calendar.bouteille_gaz
+capacity: 13
+```
+
+Quand vous installez une bouteille, touchez **« Nouvelle bouteille »**, saisissez le prix si besoin (vide = dernier prix connu), puis validez. La carte :
+
+- note un événement « Bouteille Gaz » au calendrier, avec en description le prix et la durée de la bouteille précédente (« Prix : 32,50 € · bouteille précédente : 35 jours ») ;
+- met à jour, s'ils existent, la date d'installation (`installed`), le prix (`price`) et les aides du package (durée totale, dernière durée, nombre de bouteilles), pour que la durée moyenne du package reste juste ;
+- refuse un second appui à moins de `min_days_between` jour (1 par défaut), pour ne pas compter deux fois la même bouteille.
+
+Sans `input_datetime`, la date d'installation est celle du dernier changement noté au calendrier ; sans `input_number` de prix, le prix est le dernier noté au calendrier.
+
+| Option | Défaut | Description |
+|---|---|---|
+| `manual` | `false` | Bouton « Nouvelle bouteille » dans la carte |
+| `ask_price` | `true` | Demander le prix à chaque nouvelle bouteille |
+| `min_days_between` | `1` | Un nouvel appui à moins de ce nombre de jours est refusé |
+| `total_days`, `last_days`, `finished` | aides du package | Durée totale, dernière durée et nombre de bouteilles terminées, mis à jour par le bouton s'ils existent |
 
 ## Carte Pleins : déménagée
 

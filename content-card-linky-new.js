@@ -28,7 +28,7 @@
  * L'ancien type custom:content-card-linky-v2 reste reconnu (tableaux de bord existants).
  */
 
-const CARD_VERSION = "0.14.0";
+const CARD_VERSION = "0.15.0";
 
 /* ---------------------------------------------------------------- données */
 
@@ -1550,6 +1550,14 @@ const BOTTLE_DEFAULTS = {
   label: "",
   history: 5,
   warn_days: 10,
+  // mode manuel (issue #35) : bouton « Nouvelle bouteille » dans la carte, sans tag NFC ni automatisation
+  manual: false,
+  ask_price: true,
+  min_days_between: 1,
+  // aides du package docs/bouteille_gaz.yaml, mises à jour par le bouton si elles existent
+  total_days: "input_number.bouteille_gaz_duree_totale",
+  last_days: "input_number.bouteille_gaz_derniere_duree",
+  finished: "counter.bouteille_gaz_terminees",
   theme: "v2",
   font_size: 100,
 };
@@ -1573,6 +1581,11 @@ const BOTTLE = {
     return Number.isNaN(d.getTime()) ? null : d;
   },
   /** Bouteilles d'après les changements notés au calendrier (du plus récent au plus ancien). */
+  /** Prix noté dans la description d'un changement : « Prix : 32,50 € · … ». */
+  priceOf(text) {
+    const m = /prix\s*:\s*([\d\s]+(?:[.,]\d+)?)\s*€/i.exec(String(text || ""));
+    return m ? GAS.num(m[1].replace(/\s/g, "").replace(",", ".")) : null;
+  },
   bottles(changes, installed, now) {
     const dates = [...changes].sort((a, b) => a - b);
     // la date d'installation fait foi pour la bouteille en service
@@ -1604,8 +1617,143 @@ class ContentCardLinkyNewBouteille extends HTMLElement {
     this._sig = null;
     this._changes = null;
     this._fetched = 0;
+    this._form = null;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    if (!this._wired) this._wire();
     this._render(true);
+  }
+
+  /** Entité existante d'une option (null si l'option est vide, un nombre, ou une entité absente). */
+  _entity(v, domain) {
+    return typeof v === "string" && v.startsWith(`${domain}.`) && this._hass?.states?.[v] ? v : null;
+  }
+
+  /** Date d'installation de la bouteille en service : l'input_datetime, sinon le dernier changement noté au calendrier. */
+  _installedAt() {
+    const c = this._config;
+    const fromEntity = BOTTLE.installed(this._hass, c.installed);
+    if (fromEntity) return fromEntity;
+    const changes = this._changes || [];
+    return changes.length ? new Date(Math.max(...changes.map((d) => d.getTime()))) : null;
+  }
+
+  /** Dernier prix connu : l'option price (input_number ou nombre), sinon le dernier noté au calendrier. */
+  _lastPrice() {
+    return BOTTLE.value(this._hass, this._config.price) ?? this._calPrice ?? null;
+  }
+
+  /** Clics et saisie du formulaire « Nouvelle bouteille », branchés une seule fois (le contenu est redessiné). */
+  _wire() {
+    this._wired = true;
+    const root = this.shadowRoot;
+    root.addEventListener("click", (ev) => {
+      const act = ev.target.closest?.("[data-act]")?.dataset.act;
+      if (act === "bottle") {
+        this._form = this._form ? null : { price: "", error: "", busy: false };
+        this._render(true);
+      } else if (act === "bottle-cancel") {
+        this._form = null;
+        this._render(true);
+      }
+    });
+    root.addEventListener("input", (ev) => {
+      if (this._form && ev.target.closest?.("form.buy") && ev.target.name) this._form[ev.target.name] = ev.target.value;
+    });
+    root.addEventListener("submit", (ev) => {
+      if (!ev.target.closest?.("form.buy")) return;
+      ev.preventDefault();
+      this._saveBottle();
+    });
+  }
+
+  /** Jours depuis l'installation de la bouteille en service (null sans date). */
+  _daysInService() {
+    const inst = this._installedAt();
+    return inst ? (Date.now() - inst.getTime()) / 86400000 : null;
+  }
+
+  /** Nouvelle bouteille : ce que fait l'automatisation du package, depuis la carte. Date d'installation,
+   *  durée de la bouteille précédente (moyenne du package), prix, et événement au calendrier. Un second appui
+   *  à moins de min_days_between jours est refusé (pas de double comptage). */
+  async _saveBottle() {
+    const f = this._form, c = this._config, hass = this._hass;
+    if (!f || f.busy) return;
+    const days = this._daysInService();
+    const minDays = Math.max(0, Number(c.min_days_between) || 0);
+    if (days !== null && days < minDays) {
+      f.error = `Bouteille installée il y a moins de ${fmt(minDays, 0)} jour${minDays > 1 ? "s" : ""} : changement ignoré pour éviter un double comptage.`;
+      this._render(true);
+      return;
+    }
+    const typed = String(f.price || "").trim();
+    const entered = typed ? GAS.num(typed.replace(/\s/g, "").replace(",", ".")) : null;
+    if (typed && !(entered > 0)) {
+      f.error = "Prix invalide : un nombre en euros, par exemple 32,50 (ou vide pour garder le dernier prix).";
+      this._render(true);
+      return;
+    }
+    const installed = this._entity(c.installed, "input_datetime");
+    const calendar = this._entity(c.calendar, "calendar");
+    if (!installed && !calendar) {
+      f.error = "Rien à mettre à jour : indiquez dans l'éditeur un calendrier, ou la date d'installation (input_datetime).";
+      this._render(true);
+      return;
+    }
+    f.busy = true; f.error = ""; this._render(true);
+    try {
+      const now = new Date();
+      const duree = days !== null ? Math.round(days * 10) / 10 : null;
+      const price = entered ?? this._lastPrice();
+      const priceEntity = this._entity(c.price, "input_number");
+      if (entered !== null && priceEntity) await hass.callService("input_number", "set_value", { entity_id: priceEntity, value: entered });
+      // durée de la bouteille précédente : aides du package (durée moyenne = total / nombre), si elles existent
+      if (duree !== null) {
+        const last = this._entity(c.last_days, "input_number");
+        const total = this._entity(c.total_days, "input_number");
+        const count = this._entity(c.finished, "counter");
+        if (last) await hass.callService("input_number", "set_value", { entity_id: last, value: duree });
+        if (total) await hass.callService("input_number", "set_value", { entity_id: total, value: Math.round(((GAS.num(hass.states[total].state) || 0) + duree) * 10) / 10 });
+        if (count) await hass.callService("counter", "increment", { entity_id: count });
+      }
+      if (installed) await hass.callService("input_datetime", "set_datetime", { entity_id: installed, timestamp: Math.floor(now.getTime() / 1000) });
+      if (calendar) {
+        const pad = (n) => String(n).padStart(2, "0");
+        const txt = (x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())} ${pad(x.getHours())}:${pad(x.getMinutes())}:${pad(x.getSeconds())}`;
+        const desc = [price !== null ? `Prix : ${price.toFixed(2).replace(".", ",")} €` : "", duree !== null ? `bouteille précédente : ${String(duree).replace(".", ",")} jours` : ""].filter(Boolean).join(" · ");
+        await hass.callService("calendar", "create_event", {
+          entity_id: calendar, summary: c.calendar_summary || BOTTLE_DEFAULTS.calendar_summary,
+          ...(desc ? { description: desc } : {}),
+          start_date_time: txt(now), end_date_time: txt(new Date(now.getTime() + 60000)),
+        });
+      }
+      this._form = null;
+      this._key = null;
+      this._fetched = 0;
+      this._loadCalendar();
+    } catch (err) {
+      f.busy = false;
+      f.error = `Changement non noté : ${err?.message || err}`;
+    }
+    this._render(true);
+  }
+
+  /** Formulaire « Nouvelle bouteille » : prix facultatif (vide = dernier prix connu). */
+  _bottleForm() {
+    const f = this._form, c = this._config;
+    if (!f) return "";
+    const last = this._lastPrice();
+    const days = this._daysInService();
+    const minDays = Math.max(0, Number(c.min_days_between) || 0);
+    const tooSoon = days !== null && days < minDays;
+    return `<form class="buy">
+      ${c.ask_price !== false ? `<div class="buy-g"><label>Prix de la recharge (€)<input name="price" type="text" inputmode="decimal" value="${esc(f.price)}"
+        placeholder="${last !== null ? esc(last.toFixed(2).replace(".", ",")) : "facultatif"}" autocomplete="off"></label></div>
+      <p class="buy-n">Vide : ${last !== null ? `dernier prix connu, ${euro(last)}` : "pas de prix noté"}.</p>` : ""}
+      ${tooSoon ? "" : `<p class="buy-n">${days !== null ? `La bouteille en service depuis ${fmt(days, 0)} jour${days >= 2 ? "s" : ""} est comptée comme terminée aujourd'hui.` : "Première bouteille : la durée sera connue au prochain changement."}</p>`}
+      ${tooSoon ? `<p class="err">Bouteille installée il y a moins de ${fmt(minDays, 0)} jour${minDays > 1 ? "s" : ""} : un nouvel appui serait compté deux fois.</p>` : ""}
+      ${f.error ? `<p class="err">${esc(f.error)}</p>` : ""}
+      <div class="buy-a"><button type="button" class="ghost" data-act="bottle-cancel">Annuler</button><button type="submit"${f.busy || tooSoon ? " disabled" : ""}>Nouvelle bouteille</button></div>
+    </form>`;
   }
 
   set hass(hass) {
@@ -1630,10 +1778,14 @@ class ContentCardLinkyNewBouteille extends HTMLElement {
       const end = new Date(Date.now() + 86400000), start = new Date(end.getTime() - 6 * 365 * 86400000);
       const events = await this._hass.callApi("GET", `calendars/${c.calendar}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
       const want = String(c.calendar_summary || "").trim().toLowerCase();
-      this._changes = (Array.isArray(events) ? events : [])
+      const found = (Array.isArray(events) ? events : [])
         .filter((e) => String(e.summary || "").trim().toLowerCase() === want)
-        .map((e) => new Date(e.start?.dateTime || e.start?.date || e.start))
-        .filter((d) => !Number.isNaN(d.getTime()));
+        .map((e) => ({ date: new Date(e.start?.dateTime || e.start?.date || e.start), price: BOTTLE.priceOf(e.description) }))
+        .filter((e) => !Number.isNaN(e.date.getTime()))
+        .sort((a, b) => a.date - b.date);
+      this._changes = found.map((e) => e.date);
+      // dernier prix noté au calendrier (mode manuel sans input_number de prix)
+      this._calPrice = [...found].reverse().find((e) => e.price !== null)?.price ?? null;
       this._calError = null;
     } catch (err) {
       this._changes = [];
@@ -1650,11 +1802,24 @@ class ContentCardLinkyNewBouteille extends HTMLElement {
     const c = this._config, hass = this._hass;
     const ids = [c.installed, c.average, c.price, c.capacity].filter((x) => typeof x === "string" && x.includes("."));
     const sig = `${c.theme}|${hass.themes?.darkMode}|${ids.map((id) => hass.states?.[id]?.last_updated || "-").join("|")}|${this._fetched}|${Math.floor(Date.now() / 3600000)}`;
-    if (!force && sig === this._sig) return;
+    // formulaire ouvert : pas de redessin pendant la saisie
+    if (!force && (sig === this._sig || this._form)) return;
     this._sig = sig;
     const theme = themeClass(c.theme, hass);
     const now = new Date();
-    const installed = BOTTLE.installed(hass, c.installed);
+    const installed = this._installedAt();
+    const open = `${STYLE}${GAS_STYLE}${BOTTLE_STYLE}<ha-card class="${theme} gas"${hcHpStyle(c)}>`;
+    if (!installed && c.manual && c.calendar && this._changes === null && !this._calError) {
+      this.shadowRoot.innerHTML = `${open}${this._header(null)}<div class="empty"><span>Lecture du calendrier…</span></div></ha-card>`;
+      return;
+    }
+    if (!installed && c.manual) {
+      this.shadowRoot.innerHTML = `${open}${this._header(null)}${this._bottleForm()}<div class="empty">
+        <strong>Aucune bouteille notée pour l'instant</strong>
+        <span>Touchez « Nouvelle bouteille » quand vous installez une bouteille : la carte note la date${c.calendar ? " et l'ajoute au calendrier" : ""}.</span>
+        ${this._calError ? `<span>Calendrier illisible : ${esc(this._calError)}</span>` : ""}</div></ha-card>`;
+      return;
+    }
     if (!installed) {
       this.shadowRoot.innerHTML = `${STYLE}${GAS_STYLE}${BOTTLE_STYLE}<ha-card class="${theme} gas"${hcHpStyle(c)}><div class="empty">
         <strong>Date d'installation introuvable : ${esc(c.installed)}</strong>
@@ -1663,7 +1828,7 @@ class ContentCardLinkyNewBouteille extends HTMLElement {
       return;
     }
     const capacity = BOTTLE.value(hass, c.capacity) ?? 10;
-    const price = BOTTLE.value(hass, c.price);
+    const price = this._lastPrice();
     const bottles = BOTTLE.bottles(this._changes || [], installed, now);
     const done = bottles.filter((b) => !b.current);
     // durée moyenne : capteur, sinon d'après le calendrier
@@ -1678,14 +1843,15 @@ class ContentCardLinkyNewBouteille extends HTMLElement {
       perMonth: avg && price !== null ? (price / avg) * 30.44 : null,
     };
     this.shadowRoot.innerHTML = `${STYLE}${GAS_STYLE}${BOTTLE_STYLE}<ha-card class="${theme} gas"${hcHpStyle(c)}>
-      ${this._header(installed)}${this._hero(m)}${this._tiles(m)}${this._history(m)}${this._footer(m)}</ha-card>`;
+      ${this._header(installed)}${this._bottleForm()}${this._hero(m)}${this._tiles(m)}${this._history(m)}${this._footer(m)}</ha-card>`;
   }
 
   _header(installed) {
     const c = this._config;
-    const sub = [c.label, `installée le ${installed.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}`].filter(Boolean).join(" · ");
+    const sub = [c.label, installed ? `installée le ${installed.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}` : ""].filter(Boolean).join(" · ");
+    const btn = c.manual ? `<button type="button" class="buy-btn${this._form ? " on" : ""}" data-act="bottle" aria-expanded="${!!this._form}">Nouvelle bouteille</button>` : "";
     return `<header><div class="brand">${BOTTLE_ICON}
-      <div><div class="title">${esc(c.title || BOTTLE_DEFAULTS.title)}</div><div class="sub">${esc(sub)}</div></div></div></header>`;
+      <div><div class="title">${esc(c.title || BOTTLE_DEFAULTS.title)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div></div>${btn}</header>`;
   }
 
   _hero(m) {
@@ -1722,7 +1888,7 @@ class ContentCardLinkyNewBouteille extends HTMLElement {
       ${tile("Fin estimée", esc(endTxt), "", [m.end ? (m.left > 0 ? `dans ${fmt(m.left, 0)} jours` : "dépassée : bouteille à changer ?") : later])}
       ${tile("Consommation", m.perDay !== null ? fmt(m.perDay, 0) : "—", m.perDay !== null ? "g/jour" : "", [m.perDay !== null ? `≈ ${fmt((m.perDay * 30.44) / 1000, 1)} kg par mois` : later])}
       ${m.perMonth !== null
-        ? tile("Coût", euro(m.perMonth), "/mois", [`${euro(m.price)} la recharge`, `≈ ${euro(m.perMonth * 12)} par an`])
+        ? tile("Coût", euro(m.perMonth), "/mois", [`${euro(m.price)} la recharge`, `≈ ${euro(m.price / m.avg)} par jour, ${euro(m.perMonth * 12)} par an`])
         : tile("Recharge", m.price !== null ? euro(m.price) : "—", "", [m.price !== null ? "coût par mois " + later : "prix non renseigné"])}
     </section>`;
   }
@@ -1750,6 +1916,23 @@ const BOTTLE_STYLE = `<style>
   border-radius: 10px; font-size: .85rem; margin-top: 6px; }
 .bill span { color: var(--med-muted); }
 .bill b.now { color: var(--med-gas); }
+/* mode manuel : bouton « Nouvelle bouteille » et son formulaire */
+.buy-btn { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 999px; font-size: .8rem; font-weight: 600;
+  border: 1px solid var(--med-line); background: var(--med-surface); color: var(--med-text); }
+.buy-btn.on, .buy-btn:hover { border-color: var(--med-gas); }
+.buy-btn:focus-visible { outline: 2px solid var(--med-gas); }
+.buy { margin: 0 12px 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--med-gas); background: var(--med-surface); }
+.buy-g { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 10px; }
+.buy label { display: flex; flex-direction: column; gap: 4px; font-size: .75rem; color: var(--med-muted); min-width: 0; }
+.buy input { font: inherit; font-size: .9rem; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--med-line);
+  background: var(--med-bg); color: var(--med-text); min-width: 0; width: 100%; box-sizing: border-box; }
+.buy-n { margin: 8px 0 0; font-size: .72rem; color: var(--med-muted); }
+.buy .err { margin: 8px 0 0; font-size: .78rem; color: var(--t-red); }
+.buy-a { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.buy-a button { font: inherit; font-size: .85rem; font-weight: 600; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--med-gas); background: var(--med-gas); color: #2a1500; }
+.buy-a button.ghost { background: transparent; color: var(--med-text); border-color: var(--med-line); }
+.buy-a button[disabled] { opacity: .5; cursor: default; }
 </style>`;
 
 /* ----------------------------------------------------- pleins (déménagée) */
@@ -2413,7 +2596,10 @@ const GAS_LABELS = {
 const ContentCardLinkyNewGazparEditor = makeEditor(GAS_SCHEMA, GAS_LABELS, GAS_DEFAULTS);
 
 const BOTTLE_SCHEMA = [
-  { name: "installed", required: true, selector: { entity: { domain: "input_datetime" } } },
+  { name: "manual", selector: { boolean: {} } },
+  { name: "ask_price", selector: { boolean: {} } },
+  { name: "min_days_between", selector: { number: { min: 0, max: 30, step: 1, mode: "box", unit_of_measurement: "jours" } } },
+  { name: "installed", selector: { entity: { domain: "input_datetime" } } },
   { name: "average", selector: { entity: { domain: "sensor" } } },
   { name: "price", selector: { entity: { domain: ["input_number", "sensor"] } } },
   { name: "capacity", selector: { entity: { domain: ["input_number", "sensor"] } } },
@@ -2427,7 +2613,10 @@ const BOTTLE_SCHEMA = [
   SCHEMA.find((s) => s.name === "font_size"),
 ].filter(Boolean);
 const BOTTLE_LABELS = {
-  installed: "Date d'installation de la bouteille (input_datetime, mis à jour à chaque changement)",
+  manual: "Mode manuel : bouton « Nouvelle bouteille » dans la carte (sans tag NFC ni automatisation)",
+  ask_price: "Demander le prix à chaque nouvelle bouteille (vide = dernier prix connu)",
+  min_days_between: "Ignorer un nouvel appui à moins de … jours (pas de double comptage)",
+  installed: "Date d'installation de la bouteille (input_datetime ; en mode manuel, facultatif avec un calendrier)",
   average: "Durée moyenne d'une bouteille (capteur, facultatif : sinon calculée d'après le calendrier)",
   price: "Prix d'une recharge (input_number, ou un nombre en YAML)",
   capacity: "Capacité de la bouteille en kg (input_number, ou un nombre en YAML ; 10 par défaut)",
