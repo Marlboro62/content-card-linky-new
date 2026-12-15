@@ -50,6 +50,14 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.14.0
+
+**Coût des heures creuses et des heures pleines** (demande de WarC0zes, issue #36)
+
+- Le coût de chaque part s'affiche à côté de ses kWh : sous la barre HC/HP du jour (« Heures creuses 4,10 kWh · 0,87 € ») et dans le détail d'un jour passé (« HC 4,10 · 0,87 € »), sans ligne de plus.
+- Prix utilisés, comme pour le coût du jour : ceux saisis dans la carte (`hc_price`, `hp_price`), sinon les coûts HC / HP publiés par MyElectricalData (`dailyweek_costHC`, `dailyweek_costHP`), sinon les prix Tempo du jour. L'abonnement reste à part, dans le coût total.
+- Seulement quand le détail HC/HP est publié par Enedis (pas sur les jours estimés). `show_hc_hp_cost: false` pour le masquer.
+
 ## Nouveautés de la 0.13.1
 
 **Correction**
@@ -169,6 +177,7 @@ theme: v2
 | `base_price` | aucun | Prix du kWh TTC pour une option Base (€/kWh), utilisé si `hc_price` / `hp_price` ne sont pas renseignés |
 | `theme` | `v2` | `v2` : style bleu nuit de l'interface MyElectricalData (valeur conservée pour compatibilité) ; `auto` : style MyElectricalData, bleu nuit quand Home Assistant est en mode sombre et clair en mode clair ; `ha` : couleurs du thème Home Assistant |
 | `show_cost` | `true` | Afficher les coûts estimés |
+| `show_hc_hp_cost` | `true` | Afficher le coût des heures creuses et des heures pleines à côté de leurs kWh (jour affiché et détail d'un jour), quand le détail HC/HP et les prix sont connus |
 | `show_pdl` | `true` | Afficher le numéro de PDL sous le titre |
 | `show_tempo` | `true` | Afficher Tempo : couleurs d'aujourd'hui et de demain, jours restants et pastilles de couleur sous le graphique. Mettre `false` sans contrat Tempo : tout l'affichage Tempo disparaît et les prix Tempo ne servent plus au calcul du coût |
 | `show_ecowatt` | `true` | Afficher EcoWatt. Mettre `false` pour le masquer |
