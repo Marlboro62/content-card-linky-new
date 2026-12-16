@@ -50,6 +50,12 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.18.0
+
+**Blocs rabattables**
+
+- Avec `foldable: true`, les cases (semaine, mois, année), le graphique des derniers jours, la puissance maximale et EcoWatt se rabattent d'un clic sur leur bandeau. Rabattu, chaque bloc garde un résumé (kWh du mois, total de la période, pic en kVA, niveau EcoWatt). Le choix est retenu par le navigateur ; `tiles_open`, `chart_open`, `power_open` et `ecowatt_open` disent si chaque bloc est ouvert au départ.
+
 ## Nouveautés de la 0.17.0
 
 **La journée en cours, en direct, avec l'app Linky TIC**
@@ -233,6 +239,8 @@ theme: v2
 | `price_prefix` | `sensor.edf_tempo_price_` | Préfixe des capteurs de prix Tempo (`sensor.myelectricaldata_tempo_price_` essayé automatiquement si les premiers n'existent pas) |
 | `today` | vide (automatique) | Consommation d'aujourd'hui en direct (app Linky TIC). Vide, la carte essaie `sensor.linky_tic_consommation_aujourd_hui` |
 | `show_today` | `true` | Ouvrir la carte sur la journée en cours quand ce capteur existe |
+| `foldable` | `false` | Blocs rabattables d'un clic : cases, graphique, puissance maximale, EcoWatt. Le choix fait sur la carte est retenu par le navigateur, tant que le réglage `<bloc>_open` ne change pas |
+| `tiles_open`, `chart_open`, `power_open`, `ecowatt_open` | `true` | Avec `foldable` : bloc ouvert au départ (`false` : rabattu, seul son résumé reste) |
 | `hc_color` | `#4a7bd8` (bleu) | Couleur des heures creuses : graphique, barre HC/HP, légende et détail du jour. Code `"#1e88e5"` (entre guillemets en YAML), `[r, g, b]`, `rgb(...)` ou nom de couleur CSS |
 | `hp_color` | `#d27333` (orange) | Couleur des heures pleines, mêmes formats que `hc_color` |
 | `base_color` | `hc_color` (bleu) | Couleur des barres du graphique pour un **contrat Base** (sans heures creuses / pleines), mêmes formats que `hc_color` |
