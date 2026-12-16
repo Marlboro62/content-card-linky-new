@@ -50,6 +50,12 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.17.0
+
+**La journée en cours, en direct, avec l'app Linky TIC**
+
+- Avec le capteur `sensor.linky_tic_consommation_aujourd_hui`, la carte s'ouvre sur **aujourd'hui** : consommation depuis minuit, coût, heures creuses et heures pleines, pic de puissance. La flèche ‹ revient à hier et aux jours précédents, le bouton « Aujourd'hui » ramène à la journée en cours. Les tuiles et le graphique restent sur les jours publiés. Options `today` (trouvé seul) et `show_today` (`false` pour ne pas l'afficher).
+
 ## Nouveautés de la 0.16.0
 
 **Compatible avec l'app Linky TIC**
@@ -163,6 +169,8 @@ ecowatt: sensor.linky_tic_ecowatt_aujourd_hui
 price_prefix: sensor.linky_tic_prix_
 ```
 
+- Journée en cours en direct : lue dans `sensor.linky_tic_consommation_aujourd_hui` (option `today`, trouvée seule).
+
 - Couleurs Tempo en français (`BLANC`, `BLEU`, `ROUGE`), jours restants lus dans les attributs `restants` / `utilises`, prix `sensor.linky_tic_prix_bleu_hc`…
 - EcoWatt en texte (« Pas d'alerte ») : aujourd'hui, demain et après-demain, frise heure par heure comprise, viennent de l'attribut `jours` du seul capteur `ecowatt` (`ecowatt_j1` et `ecowatt_j2` ne servent pas).
 - Sans ces lignes, la carte essaie ces noms d'elle-même, mais seulement si les entités MyElectricalData n'existent pas. Après le passage de MyElectricalData à Linky TIC, les anciennes entités MQTT peuvent rester (messages retenus par le broker) avec leurs dernières valeurs : indiquez alors les entités Linky TIC dans la configuration.
@@ -223,6 +231,8 @@ theme: v2
 | `show_ecowatt_days` | `true` | Afficher aussi demain et après-demain. `false` : seulement aujourd'hui, comme avant la 0.13.0 |
 | `show_ecowatt_hours` | `true` | Frise EcoWatt heure par heure (heures décarbonées en vert foncé, heure en cours encadrée) |
 | `price_prefix` | `sensor.edf_tempo_price_` | Préfixe des capteurs de prix Tempo (`sensor.myelectricaldata_tempo_price_` essayé automatiquement si les premiers n'existent pas) |
+| `today` | vide (automatique) | Consommation d'aujourd'hui en direct (app Linky TIC). Vide, la carte essaie `sensor.linky_tic_consommation_aujourd_hui` |
+| `show_today` | `true` | Ouvrir la carte sur la journée en cours quand ce capteur existe |
 | `hc_color` | `#4a7bd8` (bleu) | Couleur des heures creuses : graphique, barre HC/HP, légende et détail du jour. Code `"#1e88e5"` (entre guillemets en YAML), `[r, g, b]`, `rgb(...)` ou nom de couleur CSS |
 | `hp_color` | `#d27333` (orange) | Couleur des heures pleines, mêmes formats que `hc_color` |
 | `base_color` | `hc_color` (bleu) | Couleur des barres du graphique pour un **contrat Base** (sans heures creuses / pleines), mêmes formats que `hc_color` |
