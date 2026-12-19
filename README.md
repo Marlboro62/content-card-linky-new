@@ -50,6 +50,13 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.19.0
+
+**La journée en cours sans MQTT, avec l'app Linky TIC**
+
+- À partir de Linky TIC 0.9.11, la carte lit la journée en cours (kWh depuis minuit, coût, heures creuses et heures pleines) dans `sensor.tic_linky_<pdl>_today`, sans export MQTT. Elle le trouve seule, même avec plusieurs compteurs : laissez l'option `today` vide.
+- Le capteur d'historique choisi par erreur dans `today` est ignoré : la carte n'affiche plus la consommation d'hier comme celle du jour.
+
 ## Nouveautés de la 0.18.0
 
 **Blocs rabattables**
@@ -175,7 +182,7 @@ ecowatt: sensor.linky_tic_ecowatt_aujourd_hui
 price_prefix: sensor.linky_tic_prix_
 ```
 
-- Journée en cours en direct : lue dans `sensor.linky_tic_consommation_aujourd_hui` (option `today`, trouvée seule).
+- Journée en cours en direct : lue dans `sensor.tic_linky_<pdl>_today` (Linky TIC 0.9.11 ou plus récent), sinon dans `sensor.linky_tic_consommation_aujourd_hui` (export MQTT). Option `today`, trouvée seule.
 
 - Couleurs Tempo en français (`BLANC`, `BLEU`, `ROUGE`), jours restants lus dans les attributs `restants` / `utilises`, prix `sensor.linky_tic_prix_bleu_hc`…
 - EcoWatt en texte (« Pas d'alerte ») : aujourd'hui, demain et après-demain, frise heure par heure comprise, viennent de l'attribut `jours` du seul capteur `ecowatt` (`ecowatt_j1` et `ecowatt_j2` ne servent pas).
@@ -237,7 +244,7 @@ theme: v2
 | `show_ecowatt_days` | `true` | Afficher aussi demain et après-demain. `false` : seulement aujourd'hui, comme avant la 0.13.0 |
 | `show_ecowatt_hours` | `true` | Frise EcoWatt heure par heure (heures décarbonées en vert foncé, heure en cours encadrée) |
 | `price_prefix` | `sensor.edf_tempo_price_` | Préfixe des capteurs de prix Tempo (`sensor.myelectricaldata_tempo_price_` essayé automatiquement si les premiers n'existent pas) |
-| `today` | vide (automatique) | Consommation d'aujourd'hui en direct (app Linky TIC). Vide, la carte essaie `sensor.linky_tic_consommation_aujourd_hui` |
+| `today` | vide (automatique) | Consommation d'aujourd'hui en direct (app Linky TIC). Vide, la carte essaie `sensor.tic_linky_<pdl>_today`, puis `sensor.linky_tic_consommation_aujourd_hui` |
 | `show_today` | `true` | Ouvrir la carte sur la journée en cours quand ce capteur existe |
 | `foldable` | `false` | Blocs rabattables d'un clic : cases, graphique, puissance maximale, EcoWatt. Le choix fait sur la carte est retenu par le navigateur, tant que le réglage `<bloc>_open` ne change pas |
 | `tiles_open`, `chart_open`, `power_open`, `ecowatt_open` | `true` | Avec `foldable` : bloc ouvert au départ (`false` : rabattu, seul son résumé reste) |
