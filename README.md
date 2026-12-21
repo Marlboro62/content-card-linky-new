@@ -50,6 +50,10 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.19.1
+
+- **Tempo entre minuit et 6 h** : le jour Tempo change à 6 h. Avec les capteurs de Linky TIC, la carte affiche « Jusqu'à 6 h » et « Ensuite » au lieu de « Aujourd'hui » et « Demain », qui étaient trompeurs la nuit. Rien ne change avec les capteurs MyElectricalData.
+
 ## Nouveautés de la 0.19.0
 
 **La journée en cours sans MQTT, avec l'app Linky TIC**
