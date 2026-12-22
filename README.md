@@ -50,6 +50,10 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.20.1
+
+- **Couleur des heures creuses, journée en cours** : la couleur Tempo change à 6 h, donc les heures creuses de 0 h à 6 h prennent la couleur de la veille au lieu de celle du jour. Après 22 h, les heures creuses du jour s'y ajoutent sous la même couleur, faute de détail publié.
+
 ## Nouveautés de la 0.20.0
 
 - **Puissance instantanée** : l'en-tête affiche « En ce moment : 464 VA », avec la part de la puissance souscrite. Le capteur de Linky TIC (export MQTT) est trouvé seul ; sinon, choisissez le vôtre dans l'option `power_now` (Téléinfo, ZLinky, Shelly…), en VA ou en W. `show_power_now: false` masque la ligne.
