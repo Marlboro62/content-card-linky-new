@@ -50,6 +50,12 @@ Cartes Lovelace pour **[MyElectricalData new](https://github.com/MyElectricalDat
 
 Elle reprend l'esprit de [content-card-linky](https://github.com/MyElectricalData/content-card-linky), réécrite pour les entités publiées par l'export Home Assistant de MyElectricalData new. Pour l'add-on MyElectricalData **v1**, utilisez content-card-linky.
 
+## Nouveautés de la 0.20.0
+
+- **Puissance instantanée** : l'en-tête affiche « En ce moment : 464 VA », avec la part de la puissance souscrite. Le capteur de Linky TIC (export MQTT) est trouvé seul ; sinon, choisissez le vôtre dans l'option `power_now` (Téléinfo, ZLinky, Shelly…), en VA ou en W. `show_power_now: false` masque la ligne.
+- **« Hier » toujours exact** : quand la veille n'est pas encore publiée, la carte affiche la date du dernier jour connu (« Sam. 19 déc. ») au lieu de l'appeler « Hier ».
+- **Semaine dernière incomplète** : la case l'indique (« Incomplète : 6 jours sur 7 ») tant qu'un jour manque.
+
 ## Nouveautés de la 0.19.1
 
 - **Tempo entre minuit et 6 h** : le jour Tempo change à 6 h. Avec les capteurs de Linky TIC, la carte affiche « Jusqu'à 6 h » et « Ensuite » au lieu de « Aujourd'hui » et « Demain », qui étaient trompeurs la nuit. Rien ne change avec les capteurs MyElectricalData.
@@ -250,6 +256,8 @@ theme: v2
 | `price_prefix` | `sensor.edf_tempo_price_` | Préfixe des capteurs de prix Tempo (`sensor.myelectricaldata_tempo_price_` essayé automatiquement si les premiers n'existent pas) |
 | `today` | vide (automatique) | Consommation d'aujourd'hui en direct (app Linky TIC). Vide, la carte essaie `sensor.tic_linky_<pdl>_today`, puis `sensor.linky_tic_consommation_aujourd_hui` |
 | `show_today` | `true` | Ouvrir la carte sur la journée en cours quand ce capteur existe |
+| `power_now` | vide (automatique) | Puissance instantanée : tout capteur en VA, kVA, W ou kW, affiché dans son unité. Vide, la carte essaie `sensor.linky_tic_puissance_apparente` (Linky TIC avec export MQTT). La part de la puissance souscrite s'affiche seulement en VA ou kVA, avec `subscribed_power` (ou la puissance souscrite de Linky TIC si le capteur vient de lui) |
+| `show_power_now` | `true` | Afficher la puissance instantanée quand ce capteur existe |
 | `foldable` | `false` | Blocs rabattables d'un clic : cases, graphique, puissance maximale, EcoWatt. Le choix fait sur la carte est retenu par le navigateur, tant que le réglage `<bloc>_open` ne change pas |
 | `tiles_open`, `chart_open`, `power_open`, `ecowatt_open` | `true` | Avec `foldable` : bloc ouvert au départ (`false` : rabattu, seul son résumé reste) |
 | `hc_color` | `#4a7bd8` (bleu) | Couleur des heures creuses : graphique, barre HC/HP, légende et détail du jour. Code `"#1e88e5"` (entre guillemets en YAML), `[r, g, b]`, `rgb(...)` ou nom de couleur CSS |
