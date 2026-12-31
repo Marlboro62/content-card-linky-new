@@ -29,7 +29,6 @@
 # Carte Enedis Linky New
 
 [![Release](https://img.shields.io/github/v/release/Marlboro62/content-card-linky-new)](https://github.com/Marlboro62/content-card-linky-new/releases)
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
 [![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Licence](https://img.shields.io/github/license/Marlboro62/content-card-linky-new)](LICENSE)
 [![Home Assistant 2024.1+](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
@@ -204,12 +203,10 @@ price_prefix: sensor.linky_tic_prix_
 
 ## Installation
 
-### Avec HACS
+### Avec le Marketplace
 
-1. Dans HACS, cherchez **Carte Enedis Linky New** et installez-la.
+1. Dans le **Marketplace** de Home Assistant (appelé HACS avant la version 2026.11), cherchez **Carte Enedis Linky New** et installez-la.
 2. Rechargez la page (Ctrl+F5).
-
-Si la carte n'apparaît pas encore dans la recherche de HACS, ajoutez le dépôt à la main : menu **⋮** → **Dépôts personnalisés**, adresse `https://github.com/Marlboro62/content-card-linky-new`, type **Tableau de bord** (Dashboard), puis cherchez **Carte Enedis Linky New**.
 
 ### Manuellement
 
@@ -359,7 +356,7 @@ consumption_entity: sensor.linky_<pdl>_consumption
 
 Le même fichier fournit aussi une carte pour le **gaz**, `custom:content-card-linky-new-gazpar`, pour le compteur **Gazpar** de GRDF. Pas de ressource à ajouter.
 
-Elle lit le capteur de l'intégration [home-assistant-gazpar](https://github.com/ssenart/home-assistant-gazpar) (HACS), par défaut `sensor.gazpar`, avec ses relevés quotidiens, hebdomadaires, mensuels et annuels.
+Elle lit le capteur de l'intégration [home-assistant-gazpar](https://github.com/ssenart/home-assistant-gazpar) (Marketplace), par défaut `sensor.gazpar`, avec ses relevés quotidiens, hebdomadaires, mensuels et annuels.
 
 - **Dernier relevé** : énergie en kWh, volume en m³, température, et son évolution par rapport au même jour de la semaine précédente.
 - **Tuiles** : mois en cours (avec projection et la même période l'an dernier), mois dernier (et son évolution sur un an), dernière semaine complète (et son évolution), année en cours.
@@ -476,14 +473,14 @@ AGPL-3.0 (versions publiées avant le 12/12/2026 : MIT). Merci à [saniho](https
 
 ## Nom du projet et forks
 
-Ce dépôt est la seule source officielle de **Carte Enedis Linky New** (releases, HACS, support),
+Ce dépôt est la seule source officielle de **Carte Enedis Linky New** (releases, Marketplace, support),
 maintenu par [Marlboro62](https://github.com/Marlboro62).
 
 La licence AGPL-3.0 autorise à copier, modifier et redistribuer le code, à condition de rester sous AGPL-3.0, de publier le code source de la version modifiée (y compris pour un service accessible par le réseau) et de conserver les mentions de copyright. Si vous publiez une version modifiée :
 
 - gardez les mentions de copyright du fichier [`LICENSE`](https://github.com/Marlboro62/content-card-linky-new/blob/main/LICENSE) (© Marlboro62) ;
 - **donnez-lui un autre nom** et d'autres types de carte (`custom:content-card-linky-new`, `custom:content-card-linky-new-production` et `custom:content-card-linky-new-tempo` sont ceux de ce dépôt) :
-  Home Assistant ne peut pas charger deux cartes du même type, et personne ne doit confondre les deux versions dans HACS ;
+  Home Assistant ne peut pas charger deux cartes du même type, et personne ne doit confondre les deux versions dans le Marketplace ;
 - ne la présentez pas comme la version officielle et n'orientez pas vers ce dépôt les demandes
   de support qui concernent votre version.
 
